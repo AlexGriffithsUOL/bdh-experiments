@@ -55,6 +55,23 @@ def pick_device(name):
     return torch.device("cpu")
 
 
+# PCI device id -> ocloc target, for Intel GPUs whose IP version Triton's lookup can't map
+# (it then calls ocloc with an empty "-device" and torch.compile fails). Extend as needed.
+_XPU_TRITON_ARCH = {
+    0x5693: "dg2-g11",  # Arc A370M (ACM-G11)
+}
+
+
+def configure_xpu_triton(device):
+    """Set TRITON_INTEL_DEVICE_ARCH for known GPUs unless the user already set it."""
+    if device.type != "xpu" or os.environ.get("TRITON_INTEL_DEVICE_ARCH"):
+        return
+    dev_id = torch.xpu.get_device_properties(device).device_id
+    if (arch := _XPU_TRITON_ARCH.get(dev_id)) is not None:
+        os.environ["TRITON_INTEL_DEVICE_ARCH"] = arch
+        print(f"Set TRITON_INTEL_DEVICE_ARCH={arch} for device 0x{dev_id:04x}")
+
+
 def pick_dtype(name, device):
     if name != "auto":
         return name
@@ -142,6 +159,7 @@ def main():
     torch.backends.cudnn.allow_tf32 = True
     if device.type == "xpu":
         print(f"XPU device: {torch.xpu.get_device_name(device)}")
+        configure_xpu_triton(device)
     print(f"Using device: {device} with dtype {dtype}; batch {args.batch_size} "
           f"= {args.micro_batch_size} x {grad_accum} accumulation steps")
 
