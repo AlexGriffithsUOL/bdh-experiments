@@ -8,4 +8,15 @@ dependencies = [
     "numpy>=2.6.0",
     "requests>=2.34.2",
     "torch>=2.16.0",
+    "triton-xpu>=3.9.1; sys_platform == 'linux'",
 ]
+
+# Intel Arc (XPU) build of PyTorch. The default PyPI wheel is CUDA-only.
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-xpu" }
+triton-xpu = { index = "pytorch-xpu" }
